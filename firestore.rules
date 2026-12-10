@@ -1,0 +1,628 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check document for connection verification
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'zafarbeknishonboyev7@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'avatarUrl', 'bio', 'language', 'level', 'xp',
+          'bestWpm', 'avgWpm', 'bestAccuracy', 'totalTests', 'totalRaces',
+          'raceWins', 'gamesCompleted', 'totalTypingSeconds', 'currentStreak',
+          'longestStreak', 'lastActiveDate', 'isPublic', 'allowInvites',
+          'isSuspended', 'role', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'avatarUrl', 'bio', 'language', 'level', 'xp',
+          'bestWpm', 'avgWpm', 'bestAccuracy', 'totalTests', 'totalRaces',
+          'raceWins', 'gamesCompleted', 'totalTypingSeconds', 'currentStreak',
+          'longestStreak', 'lastActiveDate', 'isPublic', 'allowInvites',
+          'isSuspended', 'role', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.avatarUrl is string && data.avatarUrl.size() <= 512 &&
+        data.bio is string && data.bio.size() <= 240 &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.level is int && data.level >= 1 && data.level <= 200 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+        data.bestWpm is int && data.bestWpm >= 0 && data.bestWpm <= 350 &&
+        data.avgWpm is int && data.avgWpm >= 0 && data.avgWpm <= 350 &&
+        data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100 &&
+        data.totalTests is int && data.totalTests >= 0 &&
+        data.totalRaces is int && data.totalRaces >= 0 &&
+        data.raceWins is int && data.raceWins >= 0 &&
+        data.gamesCompleted is int && data.gamesCompleted >= 0 &&
+        data.totalTypingSeconds is int && data.totalTypingSeconds >= 0 &&
+        data.currentStreak is int && data.currentStreak >= 0 &&
+        data.longestStreak is int && data.longestStreak >= 0 &&
+        data.lastActiveDate is string && data.lastActiveDate.size() <= 32 &&
+        data.isPublic is bool &&
+        data.allowInvites is bool &&
+        data.isSuspended is bool &&
+        data.role in ['user', 'moderator', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'themeMode', 'accentTheme', 'fontFamily', 'fontSize',
+          'caretStyle', 'soundEnabled', 'soundVolume', 'dailyGoalMinutes',
+          'notificationsEnabled', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'themeMode', 'accentTheme', 'fontFamily', 'fontSize',
+          'caretStyle', 'soundEnabled', 'soundVolume', 'dailyGoalMinutes',
+          'notificationsEnabled', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 256 &&
+        data.themeMode in ['dark', 'light'] &&
+        data.accentTheme in ['lime', 'amber', 'cyan', 'rose'] &&
+        data.fontFamily is string && data.fontFamily.size() <= 64 &&
+        data.fontSize in ['sm', 'md', 'lg', 'xl'] &&
+        data.caretStyle in ['line', 'block', 'underline'] &&
+        data.soundEnabled is bool &&
+        data.soundVolume is number && data.soundVolume >= 0 && data.soundVolume <= 1 &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 240 &&
+        data.notificationsEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTypingResult(data) {
+      return data.keys().hasAll([
+          'uid', 'mode', 'subMode', 'language', 'difficulty', 'wpm', 'rawWpm',
+          'accuracy', 'consistency', 'correctChars', 'incorrectChars',
+          'extraChars', 'missedChars', 'durationSeconds', 'xpEarned', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'mode', 'subMode', 'language', 'difficulty', 'wpm', 'rawWpm',
+          'accuracy', 'consistency', 'correctChars', 'incorrectChars',
+          'extraChars', 'missedChars', 'durationSeconds', 'xpEarned', 'createdAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.mode in ['time', 'words', 'custom', 'quote', 'practice', 'endless'] &&
+        data.subMode is string && data.subMode.size() <= 32 &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.wpm is int && data.wpm >= 0 && data.wpm <= 300 &&
+        data.rawWpm is int && data.rawWpm >= 0 && data.rawWpm <= 350 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.consistency is number && data.consistency >= 0 && data.consistency <= 100 &&
+        data.correctChars is int && data.correctChars >= 0 &&
+        data.incorrectChars is int && data.incorrectChars >= 0 &&
+        data.extraChars is int && data.extraChars >= 0 &&
+        data.missedChars is int && data.missedChars >= 0 &&
+        data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 7200 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLessonProgress(data) {
+      return data.keys().hasAll([
+          'uid', 'lessonId', 'language', 'level', 'completed', 'bestWpm',
+          'bestAccuracy', 'stars', 'attempts', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'lessonId', 'language', 'level', 'completed', 'bestWpm',
+          'bestAccuracy', 'stars', 'attempts', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.lessonId is string && data.lessonId.size() >= 1 && data.lessonId.size() <= 64 &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.level in ['beginner', 'elementary', 'intermediate', 'advanced', 'professional'] &&
+        data.completed is bool &&
+        data.bestWpm is int && data.bestWpm >= 0 && data.bestWpm <= 300 &&
+        data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100 &&
+        data.stars is int && data.stars >= 0 && data.stars <= 3 &&
+        data.attempts is int && data.attempts >= 1 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGameResult(data) {
+      return data.keys().hasAll([
+          'uid', 'gameId', 'difficulty', 'language', 'score', 'wpm',
+          'accuracy', 'levelReached', 'comboMax', 'durationSeconds', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'gameId', 'difficulty', 'language', 'score', 'wpm',
+          'accuracy', 'levelReached', 'comboMax', 'durationSeconds', 'createdAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.gameId in ['space_shooter', 'typing_race', 'word_attack', 'balloon_pop', 'survival'] &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.score is int && data.score >= 0 && data.score <= 1000000 &&
+        data.wpm is int && data.wpm >= 0 && data.wpm <= 300 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.levelReached is int && data.levelReached >= 1 && data.levelReached <= 500 &&
+        data.comboMax is int && data.comboMax >= 0 && data.comboMax <= 10000 &&
+        data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 7200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRaceHistory(data) {
+      return data.keys().hasAll([
+          'raceId', 'uid', 'mode', 'language', 'placement', 'totalParticipants',
+          'wpm', 'accuracy', 'durationSeconds', 'xpEarned', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'raceId', 'uid', 'mode', 'language', 'placement', 'totalParticipants',
+          'wpm', 'accuracy', 'durationSeconds', 'xpEarned', 'createdAt'
+        ]) &&
+        isValidId(data.raceId) &&
+        isValidId(data.uid) &&
+        data.mode in ['quick', 'private', 'public', 'friends', 'bot'] &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.placement is int && data.placement >= 1 && data.placement <= 10 &&
+        data.totalParticipants is int && data.totalParticipants >= 1 && data.totalParticipants <= 10 &&
+        data.wpm is int && data.wpm >= 0 && data.wpm <= 300 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 3600 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll(['fromUid', 'fromUsername', 'toUid', 'toUsername', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fromUid', 'fromUsername', 'toUid', 'toUsername', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.fromUid) &&
+        isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        data.fromUsername is string && data.fromUsername.size() >= 2 && data.fromUsername.size() <= 32 &&
+        data.toUsername is string && data.toUsername.size() >= 2 && data.toUsername.size() <= 32 &&
+        data.status in ['pending', 'accepted', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['uidA', 'uidB', 'createdAt']) &&
+        data.keys().hasOnly(['uidA', 'uidB', 'createdAt']) &&
+        isValidId(data.uidA) &&
+        isValidId(data.uidB) &&
+        data.uidA != data.uidB &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserAchievement(data) {
+      return data.keys().hasAll(['uid', 'achievementId', 'unlockedAt']) &&
+        data.keys().hasOnly(['uid', 'achievementId', 'unlockedAt']) &&
+        isValidId(data.uid) &&
+        data.achievementId is string && data.achievementId.size() >= 1 && data.achievementId.size() <= 64 &&
+        data.unlockedAt is timestamp;
+    }
+
+    function isValidXPTransaction(data) {
+      return data.keys().hasAll(['uid', 'amount', 'source', 'referenceId', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'amount', 'source', 'referenceId', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.amount is int && data.amount >= 0 && data.amount <= 2000 &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 64 &&
+        data.referenceId is string && data.referenceId.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChallengeProgress(data) {
+      return data.keys().hasAll(['uid', 'challengeId', 'challengeDate', 'completed', 'wpm', 'accuracy', 'completedAt']) &&
+        data.keys().hasOnly(['uid', 'challengeId', 'challengeDate', 'completed', 'wpm', 'accuracy', 'completedAt']) &&
+        isValidId(data.uid) &&
+        data.challengeId is string && data.challengeId.size() >= 1 && data.challengeId.size() <= 64 &&
+        data.challengeDate is string && data.challengeDate.size() >= 8 && data.challengeDate.size() <= 16 &&
+        data.completed is bool &&
+        data.wpm is int && data.wpm >= 0 && data.wpm <= 300 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.completedAt is timestamp;
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'language', 'difficulty', 'status',
+          'maxParticipants', 'participantCount', 'startTime', 'creatorUid',
+          'winnerUid', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'language', 'difficulty', 'status',
+          'maxParticipants', 'participantCount', 'startTime', 'creatorUid',
+          'winnerUid', 'createdAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.status in ['upcoming', 'active', 'completed'] &&
+        data.maxParticipants is int && data.maxParticipants >= 2 && data.maxParticipants <= 256 &&
+        data.participantCount is int && data.participantCount >= 0 && data.participantCount <= 256 &&
+        data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 64 &&
+        isValidId(data.creatorUid) &&
+        data.winnerUid is string && data.winnerUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTournamentParticipant(data) {
+      return data.keys().hasAll(['uid', 'username', 'bestWpm', 'bestAccuracy', 'score', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'bestWpm', 'bestAccuracy', 'score', 'joinedAt']) &&
+        isValidId(data.uid) &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.bestWpm is int && data.bestWpm >= 0 && data.bestWpm <= 300 &&
+        data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100 &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['uid', 'type', 'title', 'message', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'type', 'title', 'message', 'read', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.type in ['race_invite', 'friend_request', 'achievement', 'tournament', 'system'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterUid', 'targetUid', 'reason', 'details', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['reporterUid', 'targetUid', 'reason', 'details', 'status', 'createdAt']) &&
+        isValidId(data.reporterUid) &&
+        data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 100 &&
+        data.details is string && data.details.size() <= 500 &&
+        data.status in ['open', 'reviewed', 'resolved'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminContent(data) {
+      return data.keys().hasAll(['kind', 'language', 'title', 'content', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['kind', 'language', 'title', 'content', 'updatedBy', 'updatedAt']) &&
+        data.kind in ['lesson', 'text', 'config'] &&
+        data.language in ['en', 'ru', 'uz'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.content is string && data.content.size() >= 2 && data.content.size() <= 2000 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll(['adminUid', 'action', 'targetId', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['adminUid', 'action', 'targetId', 'details', 'createdAt']) &&
+        isValidId(data.adminUid) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 100 &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.details is string && data.details.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. User Profiles (Public-safe stats) & Private PII Subcollection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || (resource != null && existing().isPublic == true));
+      allow list: if existing().isPublic == true || (isSignedIn() && existing().uid == request.auth.uid) || isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'user' &&
+        incoming().isSuspended == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          existing().isSuspended == false &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().isSuspended == existing().isSuspended &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'avatarUrl', 'bio', 'language', 'level', 'xp',
+            'bestWpm', 'avgWpm', 'bestAccuracy', 'totalTests', 'totalRaces',
+            'raceWins', 'gamesCompleted', 'totalTypingSeconds', 'currentStreak',
+            'longestStreak', 'lastActiveDate', 'isPublic', 'allowInvites', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidPrivateInfo(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && isValidPrivateInfo(incoming()) && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().uid == existing().uid &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'themeMode', 'accentTheme', 'fontFamily', 'fontSize',
+              'caretStyle', 'soundEnabled', 'soundVolume', 'dailyGoalMinutes',
+              'notificationsEnabled', 'updatedAt'
+            ])
+          )
+        );
+      }
+    }
+
+    // 2. Typing Results (Immutable once recorded)
+    match /typingResults/{resultId} {
+      allow get: if isValidId(resultId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(resultId) && isVerified() &&
+        isValidTypingResult(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 3. Lesson Progress
+    match /lessonProgress/{progressId} {
+      allow get: if isValidId(progressId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(progressId) && isVerified() &&
+        isValidLessonProgress(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(progressId) && isValidLessonProgress(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().uid) &&
+          incoming().uid == existing().uid &&
+          incoming().lessonId == existing().lessonId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'completed', 'bestWpm', 'bestAccuracy', 'stars', 'attempts', 'updatedAt'
+          ])
+        )
+      );
+    }
+
+    // 4. Game Results (Global game leaderboards readable, writes owner-scoped)
+    match /gameResults/{resultId} {
+      allow get: if isValidId(resultId);
+      allow list: if existing().score >= 0;
+      allow create: if isValidId(resultId) && isVerified() &&
+        isValidGameResult(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 5. Race History
+    match /raceHistory/{raceId} {
+      allow get: if isValidId(raceId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(raceId) && isVerified() &&
+        isValidRaceHistory(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 6. Friend Requests
+    match /friendRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        resource == null ||
+        existing().fromUid == request.auth.uid ||
+        existing().toUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().fromUid == request.auth.uid ||
+        existing().toUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(requestId) && isVerified() &&
+        isValidFriendRequest(incoming()) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isValidFriendRequest(incoming()) && (
+        isAdmin() || (
+          isVerified() &&
+          existing().toUid == request.auth.uid &&
+          existing().status == 'pending' &&
+          incoming().fromUid == existing().fromUid &&
+          incoming().toUid == existing().toUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(requestId) && isVerified() && (
+        existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 7. Friendships
+    match /friendships/{friendshipId} {
+      allow get: if isValidId(friendshipId) && isSignedIn() && (
+        resource == null ||
+        existing().uidA == request.auth.uid ||
+        existing().uidB == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().uidA == request.auth.uid ||
+        existing().uidB == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(friendshipId) && isVerified() &&
+        isValidFriendship(incoming()) &&
+        (incoming().uidA == request.auth.uid || incoming().uidB == request.auth.uid) &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(friendshipId) && isVerified() && (
+        existing().uidA == request.auth.uid || existing().uidB == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 8. User Achievements
+    match /userAchievements/{docId} {
+      allow get: if isValidId(docId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(docId) && isVerified() &&
+        isValidUserAchievement(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().unlockedAt == request.time;
+    }
+
+    // 9. XP Transactions
+    match /xpTransactions/{txId} {
+      allow get: if isValidId(txId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId) && isVerified() &&
+        isValidXPTransaction(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+    }
+
+    // 10. Challenge Progress
+    match /challengeProgress/{docId} {
+      allow get: if isValidId(docId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(docId) && isVerified() &&
+        isValidChallengeProgress(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().completedAt == request.time;
+    }
+
+    // 11. Tournaments & Participants
+    match /tournaments/{tournamentId} {
+      allow get: if isValidId(tournamentId);
+      allow list: if existing().maxParticipants >= 2;
+      allow create: if isValidId(tournamentId) && isAdmin() &&
+        isValidTournament(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(tournamentId) && isValidTournament(incoming()) && (
+        isAdmin() || (
+          isVerified() &&
+          existing().status != 'completed' &&
+          incoming().title == existing().title &&
+          incoming().description == existing().description &&
+          incoming().language == existing().language &&
+          incoming().difficulty == existing().difficulty &&
+          incoming().status == existing().status &&
+          incoming().maxParticipants == existing().maxParticipants &&
+          incoming().startTime == existing().startTime &&
+          incoming().creatorUid == existing().creatorUid &&
+          incoming().winnerUid == existing().winnerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().participantCount == existing().participantCount + 1 &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['participantCount'])
+        )
+      );
+      allow delete: if isAdmin();
+
+      match /participants/{uid} {
+        allow get: if isValidId(tournamentId) && isValidId(uid);
+        allow list: if existing().score >= 0;
+        allow create: if isValidId(tournamentId) && isValidId(uid) && isOwner(uid) &&
+          exists(/databases/$(database)/documents/tournaments/$(tournamentId)) &&
+          isValidTournamentParticipant(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().joinedAt == request.time;
+        allow update: if isValidId(tournamentId) && isValidId(uid) &&
+          isValidTournamentParticipant(incoming()) && (
+            isAdmin() || (
+              isOwner(uid) &&
+              incoming().uid == existing().uid &&
+              incoming().joinedAt == existing().joinedAt &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['bestWpm', 'bestAccuracy', 'score'])
+            )
+          );
+      }
+    }
+
+    // 12. Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && ((resource == null && isVerified()) || isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(notifId) && isVerified() &&
+        isValidNotification(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isValidNotification(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().uid) &&
+          incoming().uid == existing().uid &&
+          incoming().type == existing().type &&
+          incoming().title == existing().title &&
+          incoming().message == existing().message &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        )
+      );
+      allow delete: if isValidId(notifId) && (isOwner(existing().uid) || isAdmin());
+    }
+
+    // 13. Moderation Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isVerified() &&
+        isValidReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming());
+    }
+
+    // 14. Admin Content & Audit Logs
+    match /adminContent/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if existing().kind in ['lesson', 'text', 'config'];
+      allow create, update: if isValidId(docId) && isAdmin() &&
+        isValidAdminContent(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidAdminAuditLog(incoming()) &&
+        incoming().createdAt == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow write: if false;
+    }
+  }
+}

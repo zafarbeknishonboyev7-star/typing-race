@@ -1,0 +1,359 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user profile and aggregate typing statistics",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
+        "bio": { "type": "string", "maxLength": 240 },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "bestWpm": { "type": "integer" },
+        "avgWpm": { "type": "integer" },
+        "bestAccuracy": { "type": "number" },
+        "totalTests": { "type": "integer" },
+        "totalRaces": { "type": "integer" },
+        "raceWins": { "type": "integer" },
+        "gamesCompleted": { "type": "integer" },
+        "totalTypingSeconds": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastActiveDate": { "type": "string", "maxLength": 32 },
+        "isPublic": { "type": "boolean" },
+        "allowInvites": { "type": "boolean" },
+        "isSuspended": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["user", "moderator", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "language", "level", "xp", "bestWpm", "avgWpm", "bestAccuracy", "totalTests", "totalRaces", "raceWins", "gamesCompleted", "totalTypingSeconds", "currentStreak", "isPublic", "allowInvites", "isSuspended", "role"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and private settings for a user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "themeMode": { "type": "string", "enum": ["dark", "light"] },
+        "accentTheme": { "type": "string", "enum": ["lime", "amber", "cyan", "rose"] },
+        "fontFamily": { "type": "string", "maxLength": 64 },
+        "fontSize": { "type": "string", "enum": ["sm", "md", "lg", "xl"] },
+        "caretStyle": { "type": "string", "enum": ["line", "block", "underline"] },
+        "soundEnabled": { "type": "boolean" },
+        "soundVolume": { "type": "number" },
+        "dailyGoalMinutes": { "type": "integer" },
+        "notificationsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "themeMode", "accentTheme"]
+    },
+    "TypingResult": {
+      "title": "TypingResult",
+      "description": "Completed typing test session result",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["time", "words", "custom", "quote", "practice", "endless"] },
+        "subMode": { "type": "string", "maxLength": 32 },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "wpm": { "type": "integer" },
+        "rawWpm": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "consistency": { "type": "number" },
+        "correctChars": { "type": "integer" },
+        "incorrectChars": { "type": "integer" },
+        "extraChars": { "type": "integer" },
+        "missedChars": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mode", "language", "difficulty", "wpm", "rawWpm", "accuracy", "consistency", "correctChars", "incorrectChars", "durationSeconds", "xpEarned"]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "User progress for an individual typing lesson",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "level": { "type": "string", "enum": ["beginner", "elementary", "intermediate", "advanced", "professional"] },
+        "completed": { "type": "boolean" },
+        "bestWpm": { "type": "integer" },
+        "bestAccuracy": { "type": "number" },
+        "stars": { "type": "integer" },
+        "attempts": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "lessonId", "language", "level", "completed", "bestWpm", "bestAccuracy", "stars", "attempts"]
+    },
+    "GameResult": {
+      "title": "GameResult",
+      "description": "Score record for an arcade typing game",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gameId": { "type": "string", "enum": ["space_shooter", "typing_race", "word_attack", "balloon_pop", "survival"] },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "score": { "type": "integer" },
+        "wpm": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "levelReached": { "type": "integer" },
+        "comboMax": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "gameId", "difficulty", "language", "score", "wpm", "accuracy", "levelReached", "durationSeconds"]
+    },
+    "RaceResult": {
+      "title": "RaceResult",
+      "description": "Recorded multiplayer race placement",
+      "type": "object",
+      "properties": {
+        "raceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["quick", "private", "public", "friends", "bot"] },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "placement": { "type": "integer" },
+        "totalParticipants": { "type": "integer" },
+        "wpm": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "durationSeconds": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["raceId", "uid", "mode", "language", "placement", "totalParticipants", "wpm", "accuracy", "durationSeconds", "xpEarned"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two users",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromUsername": { "type": "string", "maxLength": 32 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toUsername": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromUsername", "toUid", "toUsername", "status"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Established friendship record",
+      "type": "object",
+      "properties": {
+        "uidA": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uidB": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uidA", "uidB"]
+    },
+    "UserAchievement": {
+      "title": "UserAchievement",
+      "description": "Achievement unlocked by a user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "achievementId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "achievementId"]
+    },
+    "XPTransaction": {
+      "title": "XPTransaction",
+      "description": "Ledger entry for awarded XP",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "integer" },
+        "source": { "type": "string", "maxLength": 64 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "amount", "source"]
+    },
+    "ChallengeProgress": {
+      "title": "ChallengeProgress",
+      "description": "Daily challenge completion status",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "challengeId": { "type": "string", "maxLength": 64 },
+        "challengeDate": { "type": "string", "maxLength": 16 },
+        "completed": { "type": "boolean" },
+        "wpm": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "challengeId", "challengeDate", "completed"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Competitive typing tournament",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "status": { "type": "string", "enum": ["upcoming", "active", "completed"] },
+        "maxParticipants": { "type": "integer" },
+        "participantCount": { "type": "integer" },
+        "startTime": { "type": "string", "maxLength": 64 },
+        "creatorUid": { "type": "string", "maxLength": 128 },
+        "winnerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "language", "difficulty", "status", "maxParticipants", "participantCount", "startTime", "creatorUid"]
+    },
+    "TournamentParticipant": {
+      "title": "TournamentParticipant",
+      "description": "Registered participant in a tournament",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 32 },
+        "bestWpm": { "type": "integer" },
+        "bestAccuracy": { "type": "number" },
+        "score": { "type": "integer" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "bestWpm", "bestAccuracy", "score"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification entry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["race_invite", "friend_request", "achievement", "tournament", "system"] },
+        "title": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 240 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "type", "title", "message", "read"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Moderation report submitted by a user",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetUid", "reason", "status"]
+    },
+    "AdminContent": {
+      "title": "AdminContent",
+      "description": "Admin-managed lessons, typing texts, and platform config",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["lesson", "text", "config"] },
+        "language": { "type": "string", "enum": ["en", "ru", "uz"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "language", "title", "content", "updatedBy"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable admin action audit record",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 100 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "targetId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profiles and aggregate typing records"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only PII (email) and personal settings"
+    },
+    "/typingResults/{resultId}": {
+      "schema": { "$ref": "#/entities/TypingResult" },
+      "description": "Completed typing test results"
+    },
+    "/lessonProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Structured touch-typing lesson progress per user"
+    },
+    "/gameResults/{resultId}": {
+      "schema": { "$ref": "#/entities/GameResult" },
+      "description": "High scores and runs across all 5 typing games"
+    },
+    "/raceHistory/{raceId}": {
+      "schema": { "$ref": "#/entities/RaceResult" },
+      "description": "Multiplayer race placements and statistics"
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Pending and resolved friend requests"
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Mutual friendships"
+    },
+    "/userAchievements/{docId}": {
+      "schema": { "$ref": "#/entities/UserAchievement" },
+      "description": "Unlocked user achievements"
+    },
+    "/xpTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/XPTransaction" },
+      "description": "XP earning ledger"
+    },
+    "/challengeProgress/{docId}": {
+      "schema": { "$ref": "#/entities/ChallengeProgress" },
+      "description": "Daily challenge completion records"
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Platform typing tournaments"
+    },
+    "/tournaments/{tournamentId}/participants/{uid}": {
+      "schema": { "$ref": "#/entities/TournamentParticipant" },
+      "description": "Participants registered in a tournament"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications and race invitations"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Moderation reports for review by admins"
+    },
+    "/adminContent/{docId}": {
+      "schema": { "$ref": "#/entities/AdminContent" },
+      "description": "Admin-managed custom texts, lessons, and configuration"
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Audit log of administrative actions"
+    }
+  }
+}
